@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Bulk User Creation{% endblock %}
+{% block page_title %}Bulk User Creation (CSV){% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <strong>Bulk User Creation:</strong> Upload or paste a CSV list to provision multiple <code>{{ test_prefix }}*</code> Linux accounts in one batch. Each row is validated against the active password policy and safety guardrails, with per-row success/failure reporting.
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Upload or Paste Bulk Test Users</h2>
+    <span class="muted">Required headers: <code>username,password,shell,primary_group</code></span>
+  </div>
+  <form method="post" action="{{ url_for('users.bulk_create') }}" enctype="multipart/form-data" class="form-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Upload CSV File
+      <input type="file" name="csv_file" id="csvFileInput" accept=".csv,text/csv">
+    </label>
+    <label>Or Paste CSV Content
+      <textarea name="csv_text" id="csvTextInput" rows="5" placeholder="username,password,shell,primary_group&#10;{{ test_prefix }}alice,AlicePass#2026,/bin/bash,"></textarea>
+    </label>
+    <div id="csvPreviewBox" class="csv-preview" hidden></div>
+    <div>
+      <button type="submit" class="btn btn-primary">Run Bulk Provisioning</button>
+    </div>
+  </form>
+</div>
+
+{% if batch_report %}
+<div class="card">
+  <div class="card-header">
+    <h2>Batch #{{ batch_report.batch_id }} Results ({{ batch_report.success_count }}/{{ batch_report.total_rows }} succeeded)</h2>
+    <span class="badge badge-{{ batch_report.status }}">{{ batch_report.status }}</span>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Row</th>
+        <th>Username</th>
+        <th>Status</th>
+        <th>Details</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in batch_report.results %}
+      <tr>
+        <td>{{ item.row }}</td>
+        <td>{{ item.username }}</td>
+        <td><span class="badge badge-{{ item.status }}">{{ item.status }}</span></td>
+        <td>{{ item.message }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <h2>Recent Bulk Import Batches</h2>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Batch ID</th>
+        <th>Filename</th>
+        <th>Total</th>
+        <th>Succeeded</th>
+        <th>Failed</th>
+        <th>Status</th>
+        <th>Uploaded By</th>
+        <th>Created At</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in batches %}
+      <tr>
+        <td>#{{ b.id }}</td>
+        <td>{{ b.filename }}</td>
+        <td>{{ b.total_rows }}</td>
+        <td>{{ b.success_count }}</td>
+        <td>{{ b.failed_count }}</td>
+        <td><span class="badge badge-{{ b.status }}">{{ b.status }}</span></td>
+        <td>{{ b.uploaded_by_username or '—' }}</td>
+        <td class="muted">{{ b.created_at }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="muted">No bulk imports executed yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/users.js') }}"></script>
+{% endblock %}

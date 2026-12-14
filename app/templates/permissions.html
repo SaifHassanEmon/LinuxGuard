@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}File Permissions{% endblock %}
+{% block page_title %}Sandboxed File Permission Management{% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <strong>File Permission Management:</strong> Inspects and modifies permissions (<code>chmod</code>) and ownership (<code>chown</code>/<code>chgrp</code>) exclusively inside the dedicated <code>sandbox_files/</code> directory. Path traversal, symlinks escaping the sandbox, and setuid/setgid bits are blocked.
+</div>
+
+{% if 'permissions.manage' in current_permissions %}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2>Create Sandbox Test File / Folder</h2>
+    </div>
+    <form method="post" action="{{ url_for('permissions.create_item') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Relative Path (inside <code>sandbox_files/</code>)
+        <input type="text" name="relative_path" placeholder="lab_notes.txt" required>
+      </label>
+      <label>Type
+        <select name="item_type">
+          <option value="file">File</option>
+          <option value="dir">Directory</option>
+        </select>
+      </label>
+      <label>Initial Content (files only)
+        <input type="text" name="content" placeholder="Sample text for permission testing">
+      </label>
+      <button type="submit" class="btn btn-primary">Create Sandbox Item</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Change Mode (<code>chmod</code>) &amp; Calculator</h2>
+    </div>
+    <form method="post" action="{{ url_for('permissions.chmod_item') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="current_dir" value="{{ current_dir }}">
+      <label>Target Sandbox Path
+        <input type="text" name="relative_path" id="chmodPathInput" placeholder="lab_notes.txt" required>
+      </label>
+      <label>Octal Mode (0000–0777)
+        <input type="text" name="mode" id="chmodModeInput" value="0644" pattern="0?[0-7]{3}" required>
+      </label>
+      <div class="chmod-matrix" id="chmodMatrix">
+        <div><strong>Owner</strong>
+          <label><input type="checkbox" data-bit="400" checked> Read (4)</label>
+          <label><input type="checkbox" data-bit="200" checked> Write (2)</label>
+          <label><input type="checkbox" data-bit="100"> Exec (1)</label>
+        </div>
+        <div><strong>Group</strong>
+          <label><input type="checkbox" data-bit="40" checked> Read (4)</label>
+          <label><input type="checkbox" data-bit="20"> Write (2)</label>
+          <label><input type="checkbox" data-bit="10"> Exec (1)</label>
+        </div>
+        <div><strong>Others</strong>
+          <label><input type="checkbox" data-bit="4" checked> Read (4)</label>
+          <label><input type="checkbox" data-bit="2"> Write (2)</label>
+          <label><input type="checkbox" data-bit="1"> Exec (1)</label>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Apply chmod</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Change Ownership (<code>chown</code> / <code>chgrp</code>)</h2>
+    <span class="muted">Restricted to managed <code>{{ test_prefix }}*</code> users and groups</span>
+  </div>
+  <form method="post" action="{{ url_for('permissions.chown_item') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="current_dir" value="{{ current_dir }}">
+    <label>Target Sandbox Path
+      <input type="text" name="relative_path" id="chownPathInput" placeholder="lab_notes.txt" required>
+    </label>
+    <label>Owner (Test User)
+      <select name="owner">
+        <option value="">(Unchanged)</option>
+        {% for u in users %}
+        <option value="{{ u.username }}">{{ u.username }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Group (Test Group)
+      <select name="group">
+        <option value="">(Unchanged)</option>
+        {% for g in groups %}
+        <option value="{{ g.group_name }}">{{ g.group_name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Apply Ownership</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <h2>Sandbox Contents (<code>sandbox_files/{{ current_dir }}</code>)</h2>
+    {% if current_dir %}
+    <a href="{{ url_for('permissions.index') }}" class="btn btn-sm btn-secondary">Back to Sandbox Root</a>
+    {% endif %}
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Type</th>
+        <th>Octal</th>
+        <th>Symbolic</th>
+        <th>Owner:Group</th>
+        <th>Size</th>
+        <th>Select</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in entries %}
+      <tr>
+        <td>
+          {% if item.is_dir %}
+          <a href="{{ url_for('permissions.index', dir=item.relative_path) }}"><strong>{{ item.name }}/</strong></a>
+          {% else %}
+          {{ item.name }}
+          {% endif %}
+        </td>
+        <td>{{ 'Directory' if item.is_dir else 'File' }}</td>
+        <td><code>{{ item.octal_mode }}</code></td>
+        <td><code>{{ item.symbolic_mode }}</code></td>
+        <td>{{ item.owner }}:{{ item.group }}</td>
+        <td>{{ item.size }} B</td>
+        <td>
+          <button type="button" class="btn btn-sm btn-secondary select-sandbox-target"
+                  data-path="{{ item.relative_path }}" data-mode="{{ item.octal_mode }}">
+            Select
+          </button>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">No files or directories in this sandbox folder yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/permissions.js') }}"></script>
+{% endblock %}

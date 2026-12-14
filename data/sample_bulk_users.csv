@@ -1,0 +1,4 @@
+username,password,shell,primary_group
+uapms_alice,AliceTest#2026,/bin/bash,
+uapms_bob,BobSecure@2026,/bin/bash,
+uapms_charlie,Charlie!9012,/usr/sbin/nologin,

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Groups{% endblock %}
+{% block page_title %}Linux Test Group Management{% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <strong>Group Management:</strong> Creates and deletes dedicated Ubuntu WSL test groups (<code>groupadd</code> / <code>groupdel</code>) and manages supplementary user memberships via <code>gpasswd</code>. System groups like <code>sudo</code>, <code>adm</code>, and <code>root</code> cannot be altered.
+</div>
+
+{% if 'groups.manage' in current_permissions %}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2>Create Managed Test Group</h2>
+    </div>
+    <form method="post" action="{{ url_for('groups.create_group') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Group Name (prefix <code>{{ test_prefix }}</code>)
+        <input type="text" name="group_name" placeholder="{{ test_prefix }}developers" required>
+      </label>
+      <label>Description
+        <input type="text" name="description" placeholder="Lab testing group">
+      </label>
+      <button type="submit" class="btn btn-primary">Create Group</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Assign or Remove Group Member</h2>
+    </div>
+    <form method="post" action="{{ url_for('groups.update_membership') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Test User
+        <select name="username" required>
+          <option value="">Select test user...</option>
+          {% for u in users %}
+          <option value="{{ u.username }}">{{ u.username }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Test Group
+        <select name="group_name" required>
+          <option value="">Select test group...</option>
+          {% for g in groups %}
+          <option value="{{ g.group_name }}">{{ g.group_name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="button-row">
+        <button type="submit" name="action" value="add" class="btn btn-primary">Add to Group</button>
+        <button type="submit" name="action" value="remove" class="btn btn-secondary">Remove from Group</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <h2>Managed Linux Test Groups ({{ groups|length }})</h2>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Group Name</th>
+        <th>GID</th>
+        <th>Description</th>
+        <th>Members</th>
+        <th>Created At</th>
+        {% if 'groups.manage' in current_permissions %}
+        <th>Actions</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for g in groups %}
+      <tr>
+        <td><strong>{{ g.group_name }}</strong></td>
+        <td>{{ g.linux_gid if g.linux_gid is not none else '—' }}</td>
+        <td>{{ g.description or '—' }}</td>
+        <td>
+          {% for member in g.members %}
+          <span class="badge badge-info">{{ member }}</span>
+          {% else %}
+          <span class="muted">No members</span>
+          {% endfor %}
+        </td>
+        <td class="muted">{{ g.created_at }}</td>
+        {% if 'groups.manage' in current_permissions %}
+        <td>
+          <form method="post" action="{{ url_for('groups.remove_group', group_name=g.group_name) }}" data-confirm="Delete group {{ g.group_name }}?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No managed Linux test groups created yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

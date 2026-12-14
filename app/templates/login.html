@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block auth_content %}
+<div class="auth-wrapper">
+  <div class="auth-theme-bar">
+    <button type="button" class="btn btn-sm btn-secondary theme-toggle" id="themeToggle" aria-label="Toggle color theme">
+      <span id="themeToggleLabel">Dark Mode</span>
+    </button>
+  </div>
+
+  <div class="auth-card">
+    <div class="auth-header">
+      <div class="brand-badge">WSL</div>
+      <h1>UAPMS Console</h1>
+      <p>User Account &amp; Permission Management System</p>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Application Username
+        <input type="text" name="username" placeholder="admin" required autofocus>
+      </label>
+      <label>Password
+        <input type="password" name="password" required>
+      </label>
+      <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+    </form>
+
+    <div class="auth-note">
+      Application accounts are isolated from Ubuntu WSL system accounts.
+    </div>
+  </div>
+</div>
+{% endblock %}

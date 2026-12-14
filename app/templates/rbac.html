@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}RBAC{% endblock %}
+{% block page_title %}Role-Based Access Control (RBAC){% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <strong>Role-Based Access Control (RBAC):</strong> Manages application console accounts (<code>admin</code>, <code>operator</code>, <code>auditor</code>) stored separately in SQLite with <code>scrypt</code> password hashes, and controls granular feature permissions per role.
+</div>
+
+{% if 'rbac.manage' in current_permissions %}
+<div class="card">
+  <div class="card-header">
+    <h2>Create Application Console User</h2>
+    <span class="muted">Separate from Linux OS accounts</span>
+  </div>
+  <form method="post" action="{{ url_for('rbac.create_operator') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Username
+      <input type="text" name="username" placeholder="operator1" required>
+    </label>
+    <label>Full Name
+      <input type="text" name="full_name" placeholder="Lab Operator">
+    </label>
+    <label>Email
+      <input type="email" name="email" placeholder="operator1@localhost.localdomain">
+    </label>
+    <label>Initial Password
+      <input type="password" name="password" minlength="8" required>
+    </label>
+    <label>Role
+      <select name="role_id" required>
+        {% for role in roles %}
+        <option value="{{ role.id }}">{{ role.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Create App User</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <h2>Application Console Users ({{ app_users|length }})</h2>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Username</th>
+        <th>Full Name</th>
+        <th>Role</th>
+        <th>Status</th>
+        <th>Failed Attempts</th>
+        <th>Last Login</th>
+        {% if 'rbac.manage' in current_permissions %}
+        <th>Actions</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in app_users %}
+      <tr>
+        <td><strong>{{ u.username }}</strong></td>
+        <td>{{ u.full_name or '—' }}</td>
+        <td><span class="badge badge-info">{{ u.role_name }}</span></td>
+        <td>
+          <span class="badge badge-{{ 'active' if u.is_active else 'locked' }}">
+            {{ 'active' if u.is_active else 'disabled' }}
+          </span>
+        </td>
+        <td>{{ u.failed_login_attempts }}</td>
+        <td class="muted">{{ u.last_login_at or 'Never' }}</td>
+        {% if 'rbac.manage' in current_permissions %}
+        <td>
+          {% if u.id != current_user.id %}
+          <form method="post" action="{{ url_for('rbac.toggle_user', target_user_id=u.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="active" value="{{ '0' if u.is_active else '1' }}">
+            <button type="submit" class="btn btn-sm btn-secondary">
+              {{ 'Disable' if u.is_active else 'Enable / Unlock' }}
+            </button>
+          </form>
+          {% else %}
+          <span class="muted">Current session</span>
+          {% endif %}
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Role-Permission Matrix</h2>
+  </div>
+  <div class="roles-grid">
+    {% for role in roles %}
+    <div class="role-card">
+      <h3>{{ role.name }}</h3>
+      <p class="muted small-text">{{ role.description }}</p>
+      <form method="post" action="{{ url_for('rbac.update_permissions', role_id=role.id) }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="checkbox-list">
+          {% for perm in permissions %}
+          <label class="checkbox-row">
+            <input type="checkbox"
+                   name="permissions"
+                   value="{{ perm.code }}"
+                   {% if perm.code in role.permission_codes %}checked{% endif %}
+                   {% if 'rbac.manage' not in current_permissions %}disabled{% endif %}>
+            <span><code>{{ perm.code }}</code> — {{ perm.name }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        {% if 'rbac.manage' in current_permissions %}
+        <button type="submit" class="btn btn-sm btn-primary">Save {{ role.name }} Permissions</button>
+        {% endif %}
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

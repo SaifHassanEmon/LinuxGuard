@@ -1,0 +1,19 @@
+# Python / Virtualenv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Environment & Secrets
+.env
+
+# Runtime SQLite Databases
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Logs & OS Artifacts
+*.log
+.DS_Store
+Thumbs.db

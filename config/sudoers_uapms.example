@@ -1,0 +1,23 @@
+# Least-privilege sudoers template for running UAPMS as non-root user 'saif'.
+# Install manually with: sudo visudo -f /etc/sudoers.d/uapms
+# NEVER run the Flask application itself as root.
+
+Cmnd_Alias UAPMS_USER_CMDS = \
+    /usr/sbin/useradd, \
+    /usr/sbin/usermod, \
+    /usr/sbin/userdel, \
+    /usr/sbin/chpasswd, \
+    /usr/bin/chage, \
+    /usr/bin/passwd
+
+Cmnd_Alias UAPMS_GROUP_CMDS = \
+    /usr/sbin/groupadd, \
+    /usr/sbin/groupdel, \
+    /usr/bin/gpasswd
+
+Cmnd_Alias UAPMS_PERM_CMDS = \
+    /usr/bin/chmod, \
+    /usr/bin/chown, \
+    /usr/bin/chgrp
+
+saif ALL=(root) NOPASSWD: UAPMS_USER_CMDS, UAPMS_GROUP_CMDS, UAPMS_PERM_CMDS

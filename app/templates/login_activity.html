@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Login Activity{% endblock %}
+{% block page_title %}Login Activity Monitoring{% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <strong>Login Activity Monitoring:</strong> Displays live Ubuntu WSL terminal sessions (<code>who</code>), historical logins parsed from <code>/var/log/wtmp</code> and <code>/var/log/auth.log</code>, and web console authentication events.
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Live Ubuntu WSL Sessions (<code>who</code>)</h2>
+    <form method="post" action="{{ url_for('monitoring.sync_wsl_logins') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-primary">Sync WSL Logs to DB</button>
+    </form>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Username</th>
+        <th>Terminal</th>
+        <th>Host</th>
+        <th>Login Time</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in active_sessions %}
+      <tr>
+        <td><strong>{{ s.username }}</strong></td>
+        <td><code>{{ s.terminal_or_agent }}</code></td>
+        <td>{{ s.ip_address }}</td>
+        <td class="muted">{{ s.login_at }}</td>
+        <td><span class="badge badge-active">{{ s.event_type }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="muted">No active TTY/PTY sessions reported by <code>who</code>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Recorded Login Events (Web App &amp; Ubuntu WSL)</h2>
+    <input type="search" id="tableQuickFilter" placeholder="Quick filter table..." class="search-input">
+  </div>
+  <form method="get" action="{{ url_for('monitoring.login_activity') }}" class="filter-bar">
+    <select name="source_type">
+      <option value="">All Sources</option>
+      <option value="web_app" {% if filters.source_type == 'web_app' %}selected{% endif %}>web_app</option>
+      <option value="linux_wsl" {% if filters.source_type == 'linux_wsl' %}selected{% endif %}>linux_wsl</option>
+    </select>
+    <select name="event_type">
+      <option value="">All Events</option>
+      <option value="login_success" {% if filters.event_type == 'login_success' %}selected{% endif %}>login_success</option>
+      <option value="login_failed" {% if filters.event_type == 'login_failed' %}selected{% endif %}>login_failed</option>
+      <option value="logout" {% if filters.event_type == 'logout' %}selected{% endif %}>logout</option>
+      <option value="session_active" {% if filters.event_type == 'session_active' %}selected{% endif %}>session_active</option>
+      <option value="session_closed" {% if filters.event_type == 'session_closed' %}selected{% endif %}>session_closed</option>
+    </select>
+    <input type="text" name="username" value="{{ filters.username }}" placeholder="Username...">
+    <button type="submit" class="btn btn-sm btn-secondary">Apply Filters</button>
+  </form>
+
+  <table class="data-table filterable-table">
+    <thead>
+      <tr>
+        <th>Source</th>
+        <th>Username</th>
+        <th>Event</th>
+        <th>Terminal / Agent</th>
+        <th>IP / Host</th>
+        <th>Login At</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ev in activities %}
+      <tr>
+        <td><span class="badge badge-info">{{ ev.source_type }}</span></td>
+        <td><strong>{{ ev.username }}</strong></td>
+        <td><code>{{ ev.event_type }}</code></td>
+        <td class="muted">{{ ev.terminal_or_agent or '—' }}</td>
+        <td>{{ ev.ip_address or '—' }}</td>
+        <td class="muted">{{ ev.login_at }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No login events match the current filters.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/monitoring.js') }}"></script>
+{% endblock %}

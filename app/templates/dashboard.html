@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}System Overview{% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <strong>Overview:</strong> Live summary of managed Ubuntu WSL test accounts (<code>{{ test_prefix }}*</code>), groups, active password policy, web console operators, and real-time system activity. Personal and OS system accounts are strictly protected.
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Active Test Users</div>
+    <div class="stat-value">{{ stats.get('active_linux_users', 0) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Locked Test Users</div>
+    <div class="stat-value">{{ stats.get('locked_linux_users', 0) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Active Test Groups</div>
+    <div class="stat-value">{{ stats.get('active_groups', 0) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Live WSL Sessions</div>
+    <div class="stat-value">{{ stats.get('live_wsl_sessions', 0) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Web Console Users</div>
+    <div class="stat-value">{{ stats.get('app_users', 0) }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Audit Events</div>
+    <div class="stat-value">{{ stats.get('total_audits', 0) }}</div>
+  </div>
+</div>
+
+{% if stats.get('active_policy') %}
+<div class="card">
+  <div class="card-header">
+    <h2>Active Password Policy: {{ stats.active_policy.name }}</h2>
+    {% if 'policies.read' in current_permissions %}
+    <a href="{{ url_for('policies.index') }}" class="btn btn-sm btn-secondary">Manage Policies</a>
+    {% endif %}
+  </div>
+  <p class="muted">
+    Min Length: <strong>{{ stats.active_policy.min_length }}</strong> ·
+    Max Age: <strong>{{ stats.active_policy.max_age_days }}d</strong> ·
+    Min Age: <strong>{{ stats.active_policy.min_age_days }}d</strong> ·
+    Warning: <strong>{{ stats.active_policy.warn_days }}d</strong> ·
+    Lockout Threshold: <strong>{{ stats.active_policy.max_failed_attempts }} attempts</strong>
+  </p>
+</div>
+{% endif %}
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2>Recent Audit Logs</h2>
+      {% if 'audit.read' in current_permissions %}
+      <a href="{{ url_for('monitoring.audit_logs') }}" class="btn btn-sm btn-secondary">View All</a>
+      {% endif %}
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Actor</th>
+          <th>Action</th>
+          <th>Target</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in recent_audits %}
+        <tr>
+          <td>{{ row.actor_username }}</td>
+          <td><code>{{ row.action }}</code></td>
+          <td>{{ row.target_identifier }}</td>
+          <td><span class="badge badge-{{ row.status }}">{{ row.status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="muted">No audit events recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Recent Login Activity</h2>
+      {% if 'monitoring.read' in current_permissions %}
+      <a href="{{ url_for('monitoring.login_activity') }}" class="btn btn-sm btn-secondary">View All</a>
+      {% endif %}
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Source</th>
+          <th>Username</th>
+          <th>Event</th>
+          <th>Time</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in recent_logins %}
+        <tr>
+          <td><span class="badge badge-info">{{ ev.source_type }}</span></td>
+          <td>{{ ev.username }}</td>
+          <td><code>{{ ev.event_type }}</code></td>
+          <td class="muted">{{ ev.login_at }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="muted">No login activity recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

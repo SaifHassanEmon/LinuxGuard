@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs{% endblock %}
+{% block page_title %}System Audit Logs{% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <strong>Audit Logs:</strong> Immutable SQLite log of all user, group, RBAC, password policy, bulk import, and sandbox file actions—including blocked safety-guard violations and executed commands—with filtering and CSV export.
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Immutable Audit Trail ({{ logs|length }} shown)</h2>
+    <div class="button-row">
+      <input type="search" id="tableQuickFilter" placeholder="Quick filter rows..." class="search-input">
+      <a href="{{ url_for('monitoring.export_audits_csv') }}" class="btn btn-sm btn-secondary">Export CSV</a>
+    </div>
+  </div>
+
+  <form method="get" action="{{ url_for('monitoring.audit_logs') }}" class="filter-bar">
+    <select name="status">
+      <option value="">All Statuses</option>
+      <option value="success" {% if filters.status == 'success' %}selected{% endif %}>success</option>
+      <option value="failure" {% if filters.status == 'failure' %}selected{% endif %}>failure</option>
+      <option value="blocked" {% if filters.status == 'blocked' %}selected{% endif %}>blocked</option>
+    </select>
+    <select name="target_type">
+      <option value="">All Targets</option>
+      {% for t in ['app_user', 'linux_user', 'linux_group', 'role', 'permission', 'password_policy', 'sandbox_file', 'bulk_batch', 'system'] %}
+      <option value="{{ t }}" {% if filters.target_type == t %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+    <input type="text" name="actor" value="{{ filters.actor }}" placeholder="Actor username...">
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="Search action or details...">
+    <button type="submit" class="btn btn-sm btn-secondary">Filter</button>
+  </form>
+
+  <table class="data-table filterable-table">
+    <thead>
+      <tr>
+        <th>Timestamp</th>
+        <th>Actor</th>
+        <th>Action</th>
+        <th>Target</th>
+        <th>Status</th>
+        <th>Command</th>
+        <th>Details</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in logs %}
+      <tr>
+        <td class="muted">{{ row.created_at }}</td>
+        <td><strong>{{ row.actor_username }}</strong></td>
+        <td><code>{{ row.action }}</code></td>
+        <td><span class="badge badge-info">{{ row.target_type }}</span> {{ row.target_identifier }}</td>
+        <td><span class="badge badge-{{ row.status }}">{{ row.status }}</span></td>
+        <td><code>{{ row.command_executed or '—' }}</code></td>
+        <td>{{ row.details or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">No audit log entries match your filter.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/monitoring.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Linux Users{% endblock %}
+{% block page_title %}Linux Test User Management{% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <strong>Linux User Management:</strong> Provisions, locks/unlocks, and deletes real Ubuntu WSL accounts via allowlisted <code>useradd</code>, <code>usermod</code>, <code>userdel</code>, <code>chpasswd</code>, and <code>chage</code> commands. Only dedicated <code>{{ test_prefix }}*</code> test accounts (UID &ge; 1000) are permitted.
+</div>
+
+{% if 'users.create' in current_permissions %}
+<div class="card">
+  <div class="card-header">
+    <h2>Create Dedicated Linux Test User</h2>
+    <span class="muted">Prefix required: <code>{{ test_prefix }}</code> (personal &amp; system accounts are blocked)</span>
+  </div>
+  <form method="post" action="{{ url_for('users.create_user') }}" class="form-grid" id="createUserForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Username
+      <input type="text" name="username" id="newLinuxUsername" placeholder="{{ test_prefix }}student1" required>
+    </label>
+    <label>Password
+      <input type="password" name="password" placeholder="Meets active policy" required>
+    </label>
+    <label>Login Shell
+      <select name="shell">
+        {% for sh in shells %}
+        <option value="{{ sh }}">{{ sh }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Primary Test Group (Optional)
+      <select name="primary_group">
+        <option value="">Default user group</option>
+        {% for g in groups %}
+        <option value="{{ g.group_name }}">{{ g.group_name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Create Test User</button>
+    </div>
+  </form>
+  {% if active_policy %}
+  <p class="muted small-text">
+    Enforces <strong>{{ active_policy.name }}</strong>: min {{ active_policy.min_length }} chars, uppercase/lowercase/digit/special rules, expires in {{ active_policy.max_age_days }} days.
+  </p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <h2>Managed Linux Test Accounts ({{ users|length }})</h2>
+    {% if 'users.bulk_create' in current_permissions %}
+    <a href="{{ url_for('users.bulk_create') }}" class="btn btn-sm btn-secondary">Bulk CSV Import</a>
+    {% endif %}
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Username</th>
+        <th>UID</th>
+        <th>Primary Group</th>
+        <th>Shell</th>
+        <th>Home Directory</th>
+        <th>Status</th>
+        <th>Password Expires</th>
+        {% if 'users.manage' in current_permissions %}
+        <th>Actions</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td><strong>{{ u.username }}</strong></td>
+        <td>{{ u.linux_uid if u.linux_uid is not none else '—' }}</td>
+        <td>{{ u.primary_group_name or '—' }}</td>
+        <td><code>{{ u.shell }}</code></td>
+        <td><code>{{ u.home_dir }}</code></td>
+        <td><span class="badge badge-{{ u.status }}">{{ u.status }}</span></td>
+        <td class="muted">{{ u.password_expires_at or '—' }}</td>
+        {% if 'users.manage' in current_permissions %}
+        <td class="action-cell">
+          <form method="post" action="{{ url_for('users.toggle_lock', username=u.username) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="{{ 'unlock' if u.status == 'locked' else 'lock' }}">
+            <button type="submit" class="btn btn-sm btn-secondary">
+              {{ 'Unlock' if u.status == 'locked' else 'Lock' }}
+            </button>
+          </form>
+          <form method="post" action="{{ url_for('users.remove_user', username=u.username) }}" data-confirm="Delete Linux test user {{ u.username }}?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="remove_home" value="1">
+            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="muted">No managed Linux test accounts provisioned yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/users.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Password Policies{% endblock %}
+{% block page_title %}Password Policy Enforcement{% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <strong>Password Policy Enforcement:</strong> Defines password complexity rules (length, uppercase, lowercase, digit, special character) and Linux password aging (<code>chage -M -m -W</code>). Only one policy is active at a time and applies to new and updated accounts.
+</div>
+
+{% if 'policies.manage' in current_permissions %}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2>Create Password Policy</h2>
+    </div>
+    <form method="post" action="{{ url_for('policies.create') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Policy Name
+        <input type="text" name="name" placeholder="Strict Lab Policy" required>
+      </label>
+      <div class="form-grid-2">
+        <label>Min Length
+          <input type="number" name="min_length" value="10" min="6" max="128" required>
+        </label>
+        <label>Max Age (days)
+          <input type="number" name="max_age_days" value="90" min="1" required>
+        </label>
+        <label>Min Age (days)
+          <input type="number" name="min_age_days" value="1" min="0" required>
+        </label>
+        <label>Warn Days
+          <input type="number" name="warn_days" value="7" min="0" required>
+        </label>
+        <label>Lockout Attempts
+          <input type="number" name="max_failed_attempts" value="5" min="1" required>
+        </label>
+      </div>
+      <div class="checkbox-row-group">
+        <label><input type="checkbox" name="require_uppercase" value="1" checked> Uppercase</label>
+        <label><input type="checkbox" name="require_lowercase" value="1" checked> Lowercase</label>
+        <label><input type="checkbox" name="require_digit" value="1" checked> Digit</label>
+        <label><input type="checkbox" name="require_special" value="1" checked> Special Char</label>
+        <label><input type="checkbox" name="activate" value="1"> Activate Immediately</label>
+      </div>
+      <button type="submit" class="btn btn-primary">Create Policy</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Enforce Active Policy on Test User</h2>
+    </div>
+    <form method="post" action="{{ url_for('policies.enforce') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Managed Linux Test User
+        <select name="username" required>
+          <option value="">Select test user...</option>
+          {% for u in users %}
+          <option value="{{ u.username }}">{{ u.username }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>New Password (Optional — leave blank to apply aging rules only)
+        <input type="password" name="new_password" placeholder="Optional password reset">
+      </label>
+      <button type="submit" class="btn btn-primary">Apply chage / Password Policy</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <h2>Configured Password Policies</h2>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Min Length</th>
+        <th>Complexity Rules</th>
+        <th>Aging (Min / Max / Warn)</th>
+        <th>Lockout</th>
+        <th>Status</th>
+        {% if 'policies.manage' in current_permissions %}
+        <th>Action</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in policies %}
+      <tr>
+        <td><strong>{{ p.name }}</strong></td>
+        <td>{{ p.min_length }}</td>
+        <td>
+          {% if p.require_uppercase %}<span class="badge badge-info">A-Z</span>{% endif %}
+          {% if p.require_lowercase %}<span class="badge badge-info">a-z</span>{% endif %}
+          {% if p.require_digit %}<span class="badge badge-info">0-9</span>{% endif %}
+          {% if p.require_special %}<span class="badge badge-info">!@#</span>{% endif %}
+        </td>
+        <td>{{ p.min_age_days }}d / {{ p.max_age_days }}d / {{ p.warn_days }}d</td>
+        <td>{{ p.max_failed_attempts }}</td>
+        <td>
+          <span class="badge badge-{{ 'active' if p.is_active else 'locked' }}">
+            {{ 'Active' if p.is_active else 'Inactive' }}
+          </span>
+        </td>
+        {% if 'policies.manage' in current_permissions %}
+        <td>
+          {% if not p.is_active %}
+          <form method="post" action="{{ url_for('policies.activate', policy_id=p.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-secondary">Activate</button>
+          </form>
+          {% else %}
+          <span class="muted">In use</span>
+          {% endif %}
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
